@@ -1,20 +1,22 @@
 import React from "react";
-import ReactDOM from "react-dom";
+import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App";
 import reportWebVitals from "./reportWebVitals";
 import { RecoilRoot } from "recoil";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter } from "react-router";
 
-ReactDOM.render(
+const container = document.getElementById("root");
+if (!container) throw new Error("Missing QuickDraw root element");
+
+createRoot(container).render(
   <BrowserRouter>
     <RecoilRoot>
       <React.StrictMode>
         <App />
       </React.StrictMode>
     </RecoilRoot>
-  </BrowserRouter>,
-  document.getElementById("root")
+  </BrowserRouter>
 );
 
 // If you want to start measuring performance in your app, pass a function

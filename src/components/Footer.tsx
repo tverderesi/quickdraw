@@ -1,7 +1,7 @@
 import { useRecoilValue, useResetRecoilState } from "recoil";
 import { peopleState } from "../state/atoms";
 import { useDrawer } from "../state/hooks/useDrawer";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 import ThemeChanger from "./ThemeChanger";
 export default function Footer() {
   const people = useRecoilValue(peopleState);

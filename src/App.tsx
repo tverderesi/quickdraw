@@ -1,5 +1,5 @@
 import "./App.css";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route } from "react-router";
 import Layout from "./pages/Layout";
 import Home from "./pages/Home";
 import Draw from "./pages/Draw";
