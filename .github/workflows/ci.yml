@@ -1,4 +1,5 @@
 name: CI
+run-name: CI ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}
 on:
   push:
     branches: [main, master]
@@ -24,6 +25,11 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm test -- --watchAll=false --runInBand
-      - run: npm run build
+      - name: Validate the dependency merge policy
+        run: node --test automation/dependabot-patch.test.cjs
+      - name: Install locked npm dependencies
+        run: npm ci --ignore-scripts
+      - name: Run QuickDraw tests
+        run: npm test -- --watchAll=false --runInBand
+      - name: Build QuickDraw
+        run: npm run build
