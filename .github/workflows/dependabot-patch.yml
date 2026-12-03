@@ -1,0 +1,260 @@
+name: Merge verified Dependabot patches
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches:
+      - 'dependabot/npm_and_yarn/**'
+
+permissions: {}
+
+concurrency:
+  group: quickdraw-dependabot-patch-merge
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: github.repository == 'tverderesi/quickdraw' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+      statuses: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check GitHub records and merge exact eligible head
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const REQUIRED_STEPS = [
+              'Validate the dependency merge policy',
+              'Install locked npm dependencies',
+              'Run QuickDraw tests',
+              'Build QuickDraw',
+            ];
+            const BOT = { login: 'dependabot[bot]', id: 49699333, type: 'Bot' };
+            const VERCEL = { login: 'vercel[bot]', id: 35613825, type: 'Bot' };
+            const GITHUB_COMMITTER = { login: 'web-flow', id: 19864447, type: 'User' };
+            const CI_PATH = '.github/workflows/ci.yml';
+            const allowedFiles = new Set(['package.json', 'package-lock.json']);
+            const depSections = new Set(['dependencies', 'devDependencies']);
+            const SHA = /^[a-f0-9]{40}$/;
+            const VERSION = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
+            const TITLE = /^Bump ((?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*) from ([0-9.]+) to ([0-9.]+)$/;
+
+            const sameActor = (actual, expected) => actual?.login === expected.login &&
+              actual.id === expected.id && actual.type === expected.type;
+            const isBot = (actual) => sameActor(actual, BOT);
+            const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+            const canonical = (value) => {
+              if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+              if (!isPlainObject(value)) return JSON.stringify(value);
+              return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + canonical(value[key])).join(',') + '}';
+            };
+            const same = (a, b) => canonical(a) === canonical(b);
+            const changed = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])]
+              .filter((key) => !same(a[key], b[key]));
+            const omit = (object, names) => Object.fromEntries(Object.entries(object)
+              .filter(([key]) => !names.includes(key)));
+
+            function singlePatch(title) {
+              const m = TITLE.exec(title);
+              if (!m || !VERSION.test(m[2]) || !VERSION.test(m[3])) return null;
+              const [oldMajor, oldMinor, oldPatch] = m[2].split('.').map(Number);
+              const [newMajor, newMinor, newPatch] = m[3].split('.').map(Number);
+              if (oldMajor !== newMajor || oldMinor !== newMinor || newPatch <= oldPatch) return null;
+              return { dep: m[1], oldVersion: m[2], newVersion: m[3] };
+            }
+
+            function rangeContains(range, version) {
+              if (typeof range !== 'string') return false;
+              const op = /^[~^]/.test(range) ? range[0] : '';
+              const lower = op ? range.slice(1) : range;
+              if (!VERSION.test(lower)) return false;
+              if (!op) return lower === version;
+              const [m, n, p] = lower.split('.').map(Number);
+              const [vm, vn, vp] = version.split('.').map(Number);
+              if (m !== vm || n !== vn || vp < p) return false;
+              return op !== '^' || m !== 0 || n !== 0 || vp === p;
+            }
+
+            function declarationsAgree(oldManifest, newManifest, update) {
+              const { dep, oldVersion, newVersion } = update;
+              if (!isPlainObject(oldManifest) || !isPlainObject(newManifest)) return false;
+              const declares = [...depSections].filter((key) => Object.hasOwn(oldManifest[key] ?? {}, dep));
+              if (declares.length !== 1) return false;
+              const section = declares[0];
+              const before = oldManifest[section];
+              const after = newManifest[section];
+              if (!isPlainObject(before) || !isPlainObject(after)) return false;
+              if (!same(omit(oldManifest, [section]), omit(newManifest, [section]))) return false;
+              if (!same(omit(before, [dep]), omit(after, [dep]))) return false;
+              const oldRange = before[dep], newRange = after[dep];
+              if (!rangeContains(oldRange, oldVersion) || !rangeContains(newRange, newVersion)) return false;
+              if (oldRange !== newRange) {
+                if (typeof oldRange !== 'string' || typeof newRange !== 'string') return false;
+                const m = /^[~^]/.test(oldRange) ? oldRange[0] : '';
+                if (oldRange !== m + oldVersion || newRange !== m + newVersion) return false;
+              }
+              return true;
+            }
+
+            function npmRegistryFile(entry, dep, version) {
+              if (typeof entry.integrity !== 'string' || !/^sha512-[A-Za-z0-9+/]{86}==$/.test(entry.integrity)) return false;
+              if (typeof entry.resolved !== 'string') return false;
+              try {
+                const url = new URL(entry.resolved);
+                const base = dep.split('/').at(-1);
+                return url.origin === 'https://registry.npmjs.org' && !url.username && !url.password &&
+                  !url.search && !url.hash && decodeURIComponent(url.pathname) === '/' + dep + '/-/' + base + '-' + version + '.tgz';
+              } catch { return false; }
+            }
+
+            function manifestsProvePatch(oldManifest, newManifest, oldLock, newLock, update) {
+              if (!declarationsAgree(oldManifest, newManifest, update)) return false;
+              if (!isPlainObject(oldLock) || !isPlainObject(newLock) || oldLock.lockfileVersion !== 3 ||
+                  newLock.lockfileVersion !== 3 || !same(omit(oldLock, ['packages']), omit(newLock, ['packages']))) return false;
+              const previous = oldLock.packages, current = newLock.packages;
+              if (!isPlainObject(previous) || !isPlainObject(current) || !Object.hasOwn(previous, '') ||
+                  !Object.hasOwn(current, '') || !declarationsAgree(previous[''], current[''], update)) return false;
+              for (const section of depSections) {
+                if (!same(previous[''][section], oldManifest[section]) || !same(current[''][section], newManifest[section])) return false;
+              }
+              const pkg = 'node_modules/' + update.dep;
+              const paths = changed(previous, current).filter((key) => key !== '');
+              if (paths.length !== 1 || paths[0] !== pkg) return false;
+              const a = previous[pkg], b = current[pkg];
+              if (!isPlainObject(a) || !isPlainObject(b) || a.version !== update.oldVersion || b.version !== update.newVersion ||
+                  a.link || b.link || a.integrity === b.integrity || !npmRegistryFile(a, update.dep, update.oldVersion) ||
+                  !npmRegistryFile(b, update.dep, update.newVersion)) return false;
+              return same(omit(a, ['version', 'integrity', 'resolved']), omit(b, ['version', 'integrity', 'resolved']));
+            }
+
+            function sameOpenPr(pr, run, repository, baseSha) {
+              return pr.state === 'open' && pr.draft === false && pr.merged !== true && pr.mergeable === true &&
+                pr.base?.repo?.id === repository.id && pr.head?.repo?.id === repository.id &&
+                pr.base.ref === repository.default_branch && pr.base.sha === baseSha &&
+                pr.head.sha === run.head_sha && pr.head.ref === run.head_branch && isBot(pr.user);
+            }
+
+            function actualCi(jobs, run) {
+              if (jobs.total_count !== 1 || jobs.jobs?.length !== 1) return false;
+              const job = jobs.jobs[0];
+              return job.name === 'validate' && job.run_id === run.id && job.run_attempt === run.run_attempt &&
+                job.head_sha === run.head_sha && job.status === 'completed' && job.conclusion === 'success' &&
+                Array.isArray(job.steps) && REQUIRED_STEPS.every((name) =>
+                  job.steps.filter((step) => step.name === name && step.status === 'completed' && step.conclusion === 'success').length === 1);
+            }
+
+            function validVercelStatus(status, latestVercel) {
+              if (status.state !== 'success' || !Array.isArray(status.statuses) || status.statuses.length === 0 ||
+                  status.statuses.some((s) => s.state !== 'success')) return false;
+              const matches = status.statuses.filter((s) => s.context === 'Vercel');
+              if (matches.length !== 1 || !Number.isSafeInteger(matches[0].id) || latestVercel?.id !== matches[0].id ||
+                  latestVercel.state !== 'success' || latestVercel.target_url !== matches[0].target_url ||
+                  !sameActor(latestVercel.creator, VERCEL)) return false;
+              try {
+                const url = new URL(matches[0].target_url);
+                return url.origin === 'https://vercel.com' && !url.username && !url.password && !url.search && !url.hash &&
+                  /^\/tverderesis-projects\/quickdraw\/[A-Za-z0-9]+$/.test(url.pathname);
+              } catch { return false; }
+            }
+
+            async function gatedMerge({ github, context, core, sleep = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
+              const refuse = (why) => core.notice('Left for manual review: ' + why);
+              const { owner, repo } = context.repo;
+              if (owner !== 'tverderesi' || repo !== 'quickdraw' || context.eventName !== 'workflow_run') return;
+              const repository = context.payload.repository;
+              const run = context.payload.workflow_run;
+              const prBranch = /^dependabot\/npm_and_yarn\/[A-Za-z0-9_./-]+$/;
+              if (!repository || repository.default_branch !== 'master' || !run || context.payload.action !== 'completed' ||
+                  run.event !== 'pull_request' || run.status !== 'completed' || run.conclusion !== 'success' || run.path !== CI_PATH ||
+                  run.repository?.id !== repository.id || run.head_repository?.id !== repository.id || !SHA.test(run.head_sha) ||
+                  !prBranch.test(run.head_branch) || !Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt) ||
+                  run.run_attempt < 1 || !isBot(run.actor) || !isBot(run.triggering_actor)) return refuse('workflow provenance');
+              const titleBase = /^CI ([a-f0-9]{40})$/.exec(run.display_title);
+              if (!titleBase) return refuse('CI did not record its tested base commit');
+              const baseSha = titleBase[1];
+              const args = { owner, repo };
+              const { data: workflow } = await github.rest.actions.getWorkflow({ ...args, workflow_id: 'ci.yml' });
+            function stillSuccessful(latest) {
+              return latest.id === run.id && latest.workflow_id === workflow.id && latest.event === 'pull_request' &&
+                latest.head_sha === run.head_sha && latest.run_attempt === run.run_attempt &&
+                latest.status === 'completed' && latest.conclusion === 'success';
+            }
+              if (workflow.id !== run.workflow_id || workflow.path !== CI_PATH || workflow.state !== 'active') return refuse('unexpected CI workflow');
+              const { data: list } = await github.rest.pulls.list({
+                ...args, state: 'open', head: owner + ':' + run.head_branch, base: repository.default_branch, per_page: 2,
+              });
+              if (list.length !== 1 || !Number.isSafeInteger(list[0].number)) return refuse('no unique open PR');
+              const prArgs = { ...args, pull_number: list[0].number };
+              const { data: pr } = await github.rest.pulls.get(prArgs);
+              if (!sameOpenPr(pr, run, repository, baseSha)) return refuse('PR, exact head, or tested base no longer match');
+              const update = singlePatch(pr.title);
+              if (!update) return refuse('not a verified single-package patch title');
+              const [{ data: commits }, { data: files }, { data: jobs }] = await Promise.all([
+                github.rest.pulls.listCommits({ ...prArgs, per_page: 2 }),
+                github.rest.pulls.listFiles({ ...prArgs, per_page: 3 }),
+                github.rest.actions.listJobsForWorkflowRunAttempt({ ...args, run_id: run.id, attempt_number: run.run_attempt, per_page: 2 }),
+              ]);
+              const commit = commits[0];
+              if (commits.length !== 1 || commit?.sha !== run.head_sha || !isBot(commit.author) ||
+                  (!isBot(commit.committer) && !sameActor(commit.committer, GITHUB_COMMITTER)) ||
+                  commit.commit?.verification?.verified !== true || commit.commit.verification.reason !== 'valid') return refuse('bot commit provenance');
+              if (files.length < 1 || files.length > 2 || files.length !== pr.changed_files ||
+                  !files.some((file) => file.filename === 'package-lock.json') ||
+                  files.some((file) => file.status !== 'modified' || !allowedFiles.has(file.filename))) return refuse('unexpected changed files');
+              if (!actualCi(jobs, run)) return refuse('the exact CI attempt did not pass install, test, and build');
+
+              async function checkedJson(ref, path) {
+                const { data: file } = await github.rest.repos.getContent({ ...args, path, ref });
+                if (file.type !== 'file' || file.encoding !== 'base64' || !Number.isSafeInteger(file.size) ||
+                    file.size < 1 || file.size >= 1024 * 1024) throw new Error('Unsupported dependency file encoding or size');
+                const { data: tree } = await github.rest.git.getTree({ ...args, tree_sha: ref });
+                const entry = tree.tree?.find((item) => item.path === path);
+                if (tree.truncated || entry?.mode !== '100644' || entry.type !== 'blob' || entry.sha !== file.sha) {
+                  throw new Error('Dependency path is not a regular tracked file');
+                }
+                const contents = Buffer.from(file.content, 'base64');
+                if (contents.length !== file.size) throw new Error('Dependency file size differs from Git metadata');
+                return JSON.parse(contents.toString('utf8'));
+              }
+              const [oldManifest, newManifest, oldLock, newLock] = await Promise.all([
+                checkedJson(baseSha, 'package.json'), checkedJson(run.head_sha, 'package.json'),
+                checkedJson(baseSha, 'package-lock.json'), checkedJson(run.head_sha, 'package-lock.json'),
+              ]);
+              if (!manifestsProvePatch(oldManifest, newManifest, oldLock, newLock, update)) return refuse('files do not prove only the named npm patch');
+
+              let vercelReady = false;
+              for (let tries = 0; tries < 12; tries += 1) {
+                const { data: status } = await github.rest.repos.getCombinedStatusForRef({ ...args, ref: run.head_sha });
+                if (status.sha !== run.head_sha) return refuse('status is for a different commit');
+                if (status.state === 'success') {
+                  const { data: history } = await github.rest.repos.listCommitStatusesForRef({ ...args, ref: run.head_sha, per_page: 30 });
+                  if (validVercelStatus(status, history.find((status) => status.context === 'Vercel'))) { vercelReady = true; break; }
+                }
+                if (status.statuses?.some((s) => ['error', 'failure'].includes(s.state))) return refuse('an external check failed');
+                if (tries < 11) await sleep(10_000);
+              }
+              if (!vercelReady) return refuse('a successful Vercel preview was not confirmed');
+
+              // GitHub's merge API checks the expected head atomically. Re-read the base
+              // immediately before merging; the API has no expected-base precondition.
+              const [{ data: current }, { data: currentBase }, { data: finalStatus }, { data: finalHistory }, { data: latestRun }] = await Promise.all([
+                github.rest.pulls.get(prArgs),
+                github.rest.git.getRef({ ...args, ref: 'heads/' + repository.default_branch }),
+                github.rest.repos.getCombinedStatusForRef({ ...args, ref: run.head_sha }),
+                github.rest.repos.listCommitStatusesForRef({ ...args, ref: run.head_sha, per_page: 30 }),
+                github.rest.actions.getWorkflowRun({ ...args, run_id: run.id }),
+              ]);
+              if (!sameOpenPr(current, run, repository, baseSha) || current.title !== pr.title ||
+                  currentBase.object?.sha !== baseSha || finalStatus.sha !== run.head_sha || !stillSuccessful(latestRun) ||
+                  !validVercelStatus(finalStatus, finalHistory.find((status) => status.context === 'Vercel'))) return refuse('PR, base, or checks changed before merge');
+
+              const { data: result } = await github.rest.pulls.merge({ ...prArgs, sha: run.head_sha, merge_method: 'squash' });
+              if (result.merged !== true) throw new Error('GitHub refused the exact-head squash merge');
+              core.notice('Squash-merged a verified direct npm patch after CI and Vercel succeeded.');
+            }
+
+            await gatedMerge({ github, context, core });
