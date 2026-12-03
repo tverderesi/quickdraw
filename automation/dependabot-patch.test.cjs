@@ -9,7 +9,7 @@ const prefix = '          script: |\n';
 assert.equal(workflow.split(prefix).length, 2);
 const source = workflow.split(prefix)[1].split('\n').map((line) => line.slice(12)).join('\n');
 const { singlePatch, manifestsProvePatch, gatedMerge } = vm.runInNewContext(
-  source.replace('await gatedMerge({ github, context, core });', '') +
+  source.replace(/\nawait gatedMerge\([^\n]+\);\s*$/, '') +
     '\n({ singlePatch, manifestsProvePatch, gatedMerge });',
   { URL, Buffer, setTimeout }
 );
@@ -116,10 +116,10 @@ function fixture() {
       listCommitStatusesForRef: wrap(() => [state.v]),
     },
   }};
-  state.act = () => gatedMerge({ github, context: { eventName: 'workflow_run',
+  state.act = (live = true) => gatedMerge({ github, context: { eventName: 'workflow_run',
     repo: { owner: 'tverderesi', repo: 'quickdraw' },
     payload: { action: 'completed', repository: project, workflow_run: run } },
-    core: { notice: (line) => state.notices.push(line) }, sleep: async () => {} });
+    core: { notice: (line) => state.notices.push(line) }, live, sleep: async () => {} });
   return state;
 }
 
@@ -130,6 +130,13 @@ test('requests one squash merge only with the exact successful head', async () =
   assert.equal(f.mergeRequests[0].sha, head);
   assert.equal(f.mergeRequests[0].pull_number, 42);
   assert.equal(f.mergeRequests[0].merge_method, 'squash');
+});
+
+test('a genuine eligible run stays dry when the repository has not opted in', async () => {
+  const f = fixture();
+  await f.act(false);
+  assert.equal(f.mergeRequests.length, 0);
+  assert.ok(f.notices.some((line) => line.startsWith('Dry run:')));
 });
 
 test('rejects wrong actor, fork, branch, unauthenticated commit, or non-dependency edits', async () => {
