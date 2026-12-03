@@ -1,4 +1,4 @@
-name: Merge verified Dependabot patches
+name: Observe verified Dependabot patches
 on:
   workflow_run:
     workflows: [CI]
@@ -17,16 +17,14 @@ jobs:
     if: github.repository == 'tverderesi/quickdraw' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     permissions:
       actions: read
-      contents: write
+      contents: read
       pull-requests: read
       statuses: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check GitHub records and merge exact eligible head
+      - name: Check whether the exact head is eligible
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-        env:
-          QUICKDRAW_PATCH_AUTOMERGE: ${{ vars.QUICKDRAW_PATCH_AUTOMERGE }}
         with:
           script: |
             const REQUIRED_STEPS = [
@@ -260,4 +258,4 @@ jobs:
               core.notice('Squash-merged a verified direct npm patch after CI and Vercel succeeded.');
             }
 
-            await gatedMerge({ github, context, core, live: process.env.QUICKDRAW_PATCH_AUTOMERGE === 'true' });
+            await gatedMerge({ github, context, core, live: false });
