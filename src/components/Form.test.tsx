@@ -83,7 +83,7 @@ describe("Form", () => {
 
     // Ensure the error message is displayed
     const errorMessageElement = screen.getByText(
-      "Error! Nomes duplicados não são permitidos!"
+      "Error! Duplicate name!"
     );
     expect(errorMessageElement).toBeInTheDocument();
   });
@@ -123,18 +123,19 @@ describe("Form", () => {
 
     // Ensure the error message is initially displayed
     let errorMessageElement = screen.getByText(
-      "Error! Nomes duplicados não são permitidos!"
+      "Error! Duplicate name!"
     );
     expect(errorMessageElement).toBeInTheDocument();
 
     // Advance the timers
     act(() => {
       jest.runAllTimers();
+      jest.useRealTimers();
     });
 
     // Ensure the error message is hidden
     errorMessageElement = screen.queryByText(
-      "Error! Nomes duplicados não são permitidos!"
+      "Error! Duplicate name!"
     ) as HTMLElement;
     expect(errorMessageElement).toBeNull();
   });
