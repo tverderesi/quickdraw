@@ -1,7 +1,22 @@
 {
+  "actions": {
+    "restart": "Restart",
+    "start": "Start Draw! 🎉"
+  },
+  "common": {
+    "language": "Language"
+  },
+  "home": {
+    "add": "Add",
+    "duplicateError": "Error! Duplicate name!",
+    "empty": "No participants yet.",
+    "genericError": "Error! Could not add the participant.",
+    "heading": "Participants",
+    "nameLabel": "Participant name",
+    "placeholder": "Add a participant"
+  },
   "results": {
     "heading": "Next Person",
-    "language": "Language",
     "next": "Next participant",
     "previous": "Previous participant",
     "recipientPrefix": "Your secret santa is ",

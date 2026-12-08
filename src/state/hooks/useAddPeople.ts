@@ -9,7 +9,7 @@ export const useAddPeople = () => {
     const isInList = people.includes(name);
     try {
       if (isInList) {
-        throw new InputError("Duplicate name");
+        throw new InputError("duplicateName");
       } else {
         setPeople((people: string[]) => [...people, name]);
       }

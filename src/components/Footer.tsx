@@ -1,9 +1,12 @@
+import { useTranslation } from "react-i18next";
+import "../config/translation";
 import { useRecoilValue, useResetRecoilState } from "recoil";
 import { peopleState } from "../state/atoms";
 import { useDrawer } from "../state/hooks/useDrawer";
 import { useLocation, useNavigate } from "react-router";
 import ThemeChanger from "./ThemeChanger";
 export default function Footer() {
+  const { t } = useTranslation();
   const people = useRecoilValue(peopleState);
   const resetPeople = useResetRecoilState(peopleState);
   const navigate = useNavigate();
@@ -28,7 +31,7 @@ export default function Footer() {
           disabled={people.length < 3}
           onClick={handleStartDraw}
         >
-          {location.pathname === "/results" ? "Restart" : " Start Draw! 🎉"}
+          {t(location.pathname === "/results" ? "actions.restart" : "actions.start")}
         </button>
       </div>
     </footer>
