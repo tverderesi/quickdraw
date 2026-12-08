@@ -1,0 +1,11 @@
+{
+  "results": {
+    "heading": "Siguiente persona",
+    "language": "Idioma",
+    "next": "Siguiente participante",
+    "previous": "Participante anterior",
+    "recipientPrefix": "Tu amigo invisible es ",
+    "recipientSuffix": "!",
+    "reveal": "Revelar"
+  }
+}

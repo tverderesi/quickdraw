@@ -12,9 +12,11 @@
     "@types/react": "18.3.32",
     "@types/react-dom": "18.3.7",
     "daisyui": "^2.51.6",
+    "i18next": "23.16.8",
     "just-shuffle": "^4.2.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "react-i18next": "13.5.0",
     "react-router": "7.18.7",
     "react-scripts": "5.0.0",
     "recoil": "^0.7.7",
@@ -27,6 +29,7 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
+    "lint:translations": "node automation/translation-catalogs.cjs",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {
