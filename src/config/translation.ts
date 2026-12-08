@@ -20,7 +20,14 @@ void i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, "pt-BR": { translation: pt }, es: { translation: es } },
 });
 
+function syncDocumentLanguage() {
+  document.documentElement.lang = i18n.resolvedLanguage ?? "en";
+}
+
+syncDocumentLanguage();
+
 i18n.on("languageChanged", (language) => {
+  syncDocumentLanguage();
   try { localStorage.setItem(key, language); } catch { /* Optional user preference. */ }
 });
 
