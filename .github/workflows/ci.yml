@@ -29,6 +29,8 @@ jobs:
         run: node --test automation/dependabot-patch.test.cjs
       - name: Install locked npm dependencies
         run: npm ci --ignore-scripts
+      - name: Check translation catalogs
+        run: npm run lint:translations && node --test automation/translation-catalogs.test.cjs
       - name: Run QuickDraw tests
         run: npm test -- --watchAll=false --runInBand
       - name: Build QuickDraw

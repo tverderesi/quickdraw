@@ -29,6 +29,7 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
+    "lint:translations": "node automation/translation-catalogs.cjs",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {
