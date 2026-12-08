@@ -1,0 +1,11 @@
+{
+  "results": {
+    "heading": "Next Person",
+    "previous": "Previous participant",
+    "next": "Next participant",
+    "reveal": "Draw",
+    "language": "Language",
+    "recipientPrefix": "Your secret santa is ",
+    "recipientSuffix": "!"
+  }
+}
