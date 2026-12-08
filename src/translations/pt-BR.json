@@ -1,7 +1,22 @@
 {
+  "actions": {
+    "restart": "Recomeçar",
+    "start": "Começar sorteio! 🎉"
+  },
+  "common": {
+    "language": "Idioma"
+  },
+  "home": {
+    "add": "Adicionar",
+    "duplicateError": "Erro! Nome duplicado!",
+    "empty": "Ainda não há participantes.",
+    "genericError": "Erro! Não foi possível adicionar a pessoa.",
+    "heading": "Participantes",
+    "nameLabel": "Nome da pessoa participante",
+    "placeholder": "Adicione uma pessoa participante"
+  },
   "results": {
     "heading": "Próxima pessoa",
-    "language": "Idioma",
     "next": "Próximo participante",
     "previous": "Participante anterior",
     "recipientPrefix": "Seu amigo secreto é ",
