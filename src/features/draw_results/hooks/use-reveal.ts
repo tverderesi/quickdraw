@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { usePeople } from "../../../state/hooks/usePeople";
+import { usePeople } from "../../../lib/use-participants";
 import { useDrawResults } from "../../../state/hooks/useDrawResults";
 
 const revealMs = 2000;

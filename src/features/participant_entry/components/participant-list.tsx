@@ -1,10 +1,9 @@
 import { useTranslation } from "react-i18next";
-import "../config/translation";
-import { usePeople } from "../state/hooks/usePeople";
+import { useParticipantEntry } from "../store";
 
-export default function Participants() {
+export default function ParticipantList() {
   const { t } = useTranslation();
-  const people = usePeople();
+  const { people } = useParticipantEntry();
   return (
     <div
       data-testid="participants-component"
@@ -15,7 +14,7 @@ export default function Participants() {
         {people.length ? (
           people.map((person, idx) => (
             <li
-              key={idx}
+              key={person}
               className="p-2 font-medium text-lg border-b border-info-content mx-3 transition duration-500 ease-in-out mt-1 truncate text-ellipsis w-4/5"
             >
               <span className="font-bold text-info-focus">{idx + 1}. </span>
