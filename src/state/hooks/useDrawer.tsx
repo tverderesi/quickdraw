@@ -1,7 +1,7 @@
 import { useSetRecoilState } from "recoil";
 import { resultState } from "../atoms";
 import { draw } from "../../util/draw";
-import { usePeople } from "./usePeople";
+import { usePeople } from "../../lib/use-participants";
 
 export const useDrawer = () => {
   const participants = usePeople();

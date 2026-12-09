@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { RecoilRoot } from "recoil";
-import { usePeople } from "../state/hooks/usePeople";
+import { usePeople } from "../lib/use-participants";
 import { useDrawResults } from "../state/hooks/useDrawResults";
 import Draw from "./Draw";
 import i18n from "../config/translation";
 
-jest.mock("../state/hooks/usePeople", () => ({
+jest.mock("../lib/use-participants", () => ({
   usePeople: jest.fn(),
 }));
 

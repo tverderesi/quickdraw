@@ -47,4 +47,9 @@ test("localizes participant entry, validation and draw navigation without changi
   expect(screen.getByRole("heading", { name: "Siguiente persona" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Reiniciar" })).toBeInTheDocument();
   expect(localStorage.getItem("quickdraw.language")).toBe("es");
+
+  fireEvent.click(screen.getByRole("button", { name: "Reiniciar" }));
+  expect(screen.getByText("Aún no hay participantes.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "¡Iniciar sorteo! 🎉" })).toBeDisabled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
