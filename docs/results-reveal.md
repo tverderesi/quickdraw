@@ -2,6 +2,8 @@
 
 Draw assignments stay in memory. Only the language preference is persisted.
 The reveal is temporary presentation state; it does not modify the draw.
+[Restart clears the entire draw and roster](../src/features/draw_results/README.md),
+even when browser history returns to an older results route.
 
 | State | Event | Next state |
 | --- | --- | --- |

@@ -1,22 +1,10 @@
 import { useTranslation } from "react-i18next";
 import "../config/translation";
-import { usePeople, useResetParticipants } from "../lib/use-participants";
-import { useDrawer } from "../state/hooks/useDrawer";
-import { useLocation, useNavigate } from "react-router";
+import { useDrawAction } from "../features/draw_results";
 import ThemeChanger from "./ThemeChanger";
 export default function Footer() {
   const { t } = useTranslation();
-  const people = usePeople();
-  const resetPeople = useResetParticipants();
-  const navigate = useNavigate();
-  const draw = useDrawer();
-  const location = useLocation();
-
-  const handleStartDraw = () => {
-    location.pathname === "/results" ? resetPeople() : draw();
-
-    navigate(location.pathname === "/results" ? "/" : "/results");
-  };
+  const { disabled, isRestart, run } = useDrawAction();
 
   return (
     <footer
@@ -27,10 +15,10 @@ export default function Footer() {
         <ThemeChanger />
         <button
           className="btn btn-primary"
-          disabled={people.length < 3}
-          onClick={handleStartDraw}
+          disabled={disabled}
+          onClick={run}
         >
-          {t(location.pathname === "/results" ? "actions.restart" : "actions.start")}
+          {t(isRestart ? "actions.restart" : "actions.start")}
         </button>
       </div>
     </footer>
