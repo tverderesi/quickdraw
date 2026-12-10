@@ -1,16 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { RecoilRoot } from "recoil";
-import { usePeople } from "../lib/use-participants";
-import { useDrawResults } from "../state/hooks/useDrawResults";
+import { useCurrentDraw } from "../features/draw_results/hooks/use-draw-session";
 import Draw from "./Draw";
 import i18n from "../config/translation";
 
-jest.mock("../lib/use-participants", () => ({
-  usePeople: jest.fn(),
-}));
-
-jest.mock("../state/hooks/useDrawResults", () => ({
-  useDrawResults: jest.fn(),
+jest.mock("../features/draw_results/hooks/use-draw-session", () => ({
+  useCurrentDraw: jest.fn(),
 }));
 
 describe("on the draw page", () => {
@@ -33,8 +28,7 @@ describe("on the draw page", () => {
 
   beforeEach(async () => {
     await i18n.changeLanguage("en");
-    (usePeople as jest.Mock).mockReturnValue(participants);
-    (useDrawResults as jest.Mock).mockReturnValue(results);
+    (useCurrentDraw as jest.Mock).mockReturnValue({ people: participants, assignments: results });
   });
 
   test("the Secret Santa is displayed when requested", () => {

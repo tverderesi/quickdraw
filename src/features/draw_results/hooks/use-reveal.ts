@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { usePeople } from "../../../lib/use-participants";
-import { useDrawResults } from "../../../state/hooks/useDrawResults";
+import { useCurrentDraw } from "./use-draw-session";
 
 const revealMs = 2000;
 
 export function useReveal() {
-  const people = usePeople();
-  const results = useDrawResults();
+  const session = useCurrentDraw();
+  const people = session?.people ?? [];
   const [cursor, setCursor] = useState(0);
-  const [revealed, setRevealed] = useState<string>();
+  const [revealed, setRevealed] = useState<{ participant: string; session: typeof session }>();
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const index = Math.min(cursor, Math.max(0, people.length - 1));
   const participant = people[index];
-  const canReveal = participant !== undefined && results.has(participant);
+  const assignment = participant === undefined ? undefined : session?.assignments.get(participant);
+  const canReveal = assignment !== undefined;
 
   function hide() {
     clearTimeout(timer.current);
@@ -25,9 +25,9 @@ export function useReveal() {
   }
 
   function reveal() {
-    if (!canReveal) return;
+    if (!canReveal || participant === undefined) return;
     clearTimeout(timer.current);
-    setRevealed(participant);
+    setRevealed({ participant, session });
     timer.current = setTimeout(() => setRevealed(undefined), revealMs);
   }
 
@@ -35,7 +35,7 @@ export function useReveal() {
 
   return {
     participant,
-    recipient: canReveal && revealed === participant ? results.get(participant) : undefined,
+    recipient: revealed && revealed.participant === participant && revealed.session === session ? assignment : undefined,
     canReveal,
     canGoBack: index > 0,
     canGoForward: index < people.length - 1,
