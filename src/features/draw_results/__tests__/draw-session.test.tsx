@@ -99,3 +99,39 @@ test("a live assignment still expires after two seconds", () => {
     jest.useRealTimers();
   }
 });
+
+test("minimum roster, every participant, and a restarted reveal clock without stale disclosure", () => {
+  jest.useFakeTimers();
+  try {
+    open();
+    expect(screen.getByRole("button", { name: "Start Draw! 🎉" })).toBeDisabled();
+    names.slice(0, 2).forEach(add);
+    expect(screen.getByRole("button", { name: "Start Draw! 🎉" })).toBeDisabled();
+    add(names[2]);
+    click("Start Draw! 🎉");
+    expect(screen.getByRole("button", { name: "Previous participant" })).toBeDisabled();
+    const recipients: string[] = [];
+    for (let index = 0; index < names.length; index++) {
+      click("Draw");
+      const alert = screen.getByRole("alert");
+      const recipient = names.find((name) => alert.textContent?.includes(name));
+      expect(recipient).toBeDefined();
+      expect(recipient).not.toBe(names[index]);
+      recipients.push(recipient!);
+      act(() => jest.advanceTimersByTime(1000));
+      click("Draw");
+      act(() => jest.advanceTimersByTime(1000));
+      expect(screen.getByRole("alert")).toHaveTextContent(recipient!);
+      if (index < names.length - 1) {
+        click("Next participant");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      }
+    }
+    expect([...recipients].sort()).toEqual([...names].sort());
+    expect(screen.getByRole("button", { name: "Next participant" })).toBeDisabled();
+    act(() => jest.advanceTimersByTime(1000));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  } finally {
+    jest.useRealTimers();
+  }
+});
