@@ -6,7 +6,7 @@ QuickDraw is a Secret Santa drawing app that allows you to organize and particip
 
 - Easy setup: Input your name and your friends' names.
 - Random drawing: QuickDraw will randomly assign Secret Santa partners.
-- Anonymity: Participants can see their Secret Santa partner without revealing the assignments to others.
+- Temporary reveal: One selected participant’s recipient is shown for two seconds on the shared browser. This is not an authenticated or cryptographically secret exchange.
 - Web-based: Access QuickDraw through any modern web browser.
 - User-friendly interface: Clear and intuitive design for a seamless experience.
 
@@ -23,6 +23,10 @@ To run QuickDraw locally, follow these steps:
 3. Install the dependencies: `npm install`
 4. Start the development server: `npm start`
 5. Open your web browser and visit `http://localhost:3000`
+
+## Verification
+
+See the [QuickDraw PStack](docs/verification-pstack.md) for feature ownership, invariants, runnable checks and evidence limits.
 
 ## Technologies Used
 
