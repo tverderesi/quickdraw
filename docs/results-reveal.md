@@ -1,6 +1,6 @@
 # QuickDraw result reveal
 
-Draw assignments stay in memory. Only the language preference is persisted.
+Draw assignments stay in memory. Only app preferences (language and theme) are persisted.
 The reveal is temporary presentation state; it does not modify the draw.
 [Restart clears the entire draw and roster](../src/features/draw_results/README.md),
 even when browser history returns to an older results route.
